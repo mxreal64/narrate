@@ -3,6 +3,7 @@ extends SubViewportContainer
 
 const Parser = preload("res://core/parser.gd")
 const Evaluator = preload("res://core/evaluator.gd")
+const Registry = preload("res://core/registry.gd")
 const Compiler = preload("res://core/compiler.gd")
 
 var beats: Array[Dictionary] = []
@@ -15,6 +16,7 @@ var _env := Environment.new()
 var _cam := Camera3D.new()
 var _label := Label.new()
 var _doc: Compiler
+var _shapes := Registry.scan("res://shapes")
 var _nodes: Array[Node] = []
 
 func _ready() -> void:
@@ -129,9 +131,7 @@ func _make(o: Dictionary) -> Node3D:
 		node = label
 	else:
 		var mi := MeshInstance3D.new()
-		var meshes := {"sphere": SphereMesh, "box": BoxMesh, "cylinder": CylinderMesh,
-			"capsule": CapsuleMesh, "torus": TorusMesh}
-		mi.mesh = meshes[o.shape].new()
+		mi.mesh = _shapes[o.shape].make()
 		var mat := StandardMaterial3D.new()
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mi.material_override = mat
@@ -153,13 +153,7 @@ func _make_2d(o: Dictionary) -> Node2D:
 		node.add_child(label)
 	else:
 		var poly := Polygon2D.new()
-		var points := PackedVector2Array()
-		if o.shape == "rect":
-			points = PackedVector2Array([Vector2(-90, -90), Vector2(90, -90), Vector2(90, 90), Vector2(-90, 90)])
-		else:
-			for i in 48:
-				points.append(Vector2.from_angle(TAU * i / 48.0) * 90.0)
-		poly.polygon = points
+		poly.polygon = _shapes[o.shape].make()
 		node.add_child(poly)
 	node.visible = false
 	_vp.add_child(node)

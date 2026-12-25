@@ -3,8 +3,8 @@ extends RefCounted
 
 const PLACES := {"center": Vector3.ZERO, "left": Vector3(-3, 0, 0), "right": Vector3(3, 0, 0),
 	"top": Vector3(0, 2.5, 0), "bottom": Vector3(0, -1, 0), "back": Vector3(0, 0, -3), "front": Vector3(0, 0, 3)}
-const SHAPES := ["sphere", "box", "cylinder", "capsule", "torus"]
-const SHAPES_2D := ["circle", "rect"]
+const Expander = preload("res://core/expander.gd")
+const Registry = preload("res://core/registry.gd")
 
 var beats: Array[Dictionary] = []
 var objects: Array[Dictionary] = []
@@ -13,6 +13,8 @@ var errors := PackedStringArray()
 var total := 0.0
 var _cfg: ConfigFile
 var _live := {}
+var _shapes := Registry.scan("res://shapes")
+var _actions := Registry.scan("res://actions")
 var _groups := {}
 const LAYOUTS := ["row", "column", "ring", "grid"]
 var _dim := "3d"
@@ -24,7 +26,10 @@ var _last_end := 0.0
 
 func compile(statements: Array, cfg: ConfigFile) -> void:
 	_cfg = cfg
-	for st in statements:
+	var expander := Expander.new()
+	expander.expand(statements)
+	errors.append_array(expander.errors)
+	for st in expander.out:
 		match st.kind:
 			"text", "title":
 				_beat(st.kind, st.text, st.line)
@@ -145,7 +150,7 @@ func _action(w: Array[String], line: int) -> void:
 				shape = w[of + 2].trim_suffix("es") if w[of + 2] == "boxes" else w[of + 2].trim_suffix("s")
 			if _dim == "2d":
 				shape = {"box": "rect", "sphere": "circle"}.get(shape, shape)
-			if verb == "show" and shape not in (SHAPES_2D if _dim == "2d" else SHAPES):
+			if verb == "show" and (not _shapes.has(shape) or _shapes[shape].DIM != _dim):
 				return _fail(line, "unknown %s shape '%s'" % [_dim, shape])
 			var center := _place(w, "at", line)
 			var color := _color(_after(w, "in", "text" if verb == "text" else "accent"), line)
@@ -217,7 +222,13 @@ func _action(w: Array[String], line: int) -> void:
 					_live.erase(item)
 				_groups.erase(name)
 		_:
-			return _fail(line, "unknown action '%s'" % verb)
+			if _actions.has(verb):
+				var found := _targets(name)
+				if found.is_empty():
+					return _fail(line, "nothing called '%s' is on screen" % name)
+				_actions[verb].run(found, w, start, dur)
+			else:
+				return _fail(line, "unknown action '%s'" % verb)
 	_last_start = start
 	_last_end = maxf(_last_end, start + dur)
 

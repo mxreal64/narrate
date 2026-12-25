@@ -51,6 +51,15 @@ func _initialize() -> void:
 	check(c.objects.size() == 11, "8 slots, key, hash, arrow")
 	check(build("> show r as row of 3 boxes\n> move r[3] to left").errors.size() == 1, "bad index")
 
+	c = build("> define dot n x\n> show $n at $x,0\n> end\n> dot a -2\n> then dot b 2")
+	check(c.errors.is_empty() and c.objects.size() == 2 and c.objects[1].born > 0.0, "define: " + str(c.errors))
+	c = build("> repeat 3\n> show s$i at $i,0\n> end")
+	check(c.errors.is_empty() and c.objects.size() == 3, "repeat: " + str(c.errors))
+	check(build("> repeat 2\n> show a").errors.size() == 1, "missing end")
+	check(build("> define f\n> f\n> end\n> f").errors.size() == 1, "recursion stops")
+	c = build("> scene 2d\n> show t as triangle\n> blink t")
+	check(c.errors.is_empty(), "registry: " + str(c.errors))
+
 	var p := Player.new()
 	p.size = Vector2(640, 360)
 	root.add_child(p)

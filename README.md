@@ -60,11 +60,32 @@ scene 2d|3d                    theme plain|archive
 
 - Actions run together. Prefix one with `then` to run it after the earlier ones.
 - `over 2` sets an action's duration in seconds.
-- **Shapes:** `sphere box cylinder capsule torus` in 3D, `circle rect` in 2D.
+- **Shapes:** `sphere box cylinder capsule torus cone` in 3D, `circle rect triangle` in 2D.
 - **Places:** `center left right top bottom front back`, `x,y,z`, a name, `above NAME`, `below NAME`, `left of NAME`, `right of NAME`.
 - **Colors:** `accent surface text danger`, defined by the theme.
 - **Indexing:** layouts count from 0, so `table[3]` is the fourth item.
 - **Cues:** put `{name}` in narration, then `> on name: ACTION` below that paragraph.
+
+## Reuse
+
+```
+> define slot name x
+> show $name as rect at $x,0 in surface
+> end
+> slot a -1
+> then slot b 1
+
+> repeat 3
+> show dot$i as circle at $i,1 size 0.3
+> end
+```
+
+`repeat` counts `$i` from 0. Define a block above where you use it.
+
+## Extending
+
+- A shape is one file in `shapes/`: set `DIM` to `"2d"` or `"3d"` and write `make()`.
+- An action is one file in `actions/`: write `run(targets, words, start, dur)`. See `blink.gd`.
 
 ## Themes
 
