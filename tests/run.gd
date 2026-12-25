@@ -60,6 +60,11 @@ func _initialize() -> void:
 	c = build("> scene 2d\n> show t as triangle\n> blink t")
 	check(c.errors.is_empty(), "registry: " + str(c.errors))
 
+	c = build("> bars b 2,4\n> code k \"code/hash.py\"\n> mark k 2-3")
+	check(c.errors.is_empty() and c.objects.size() == 3, "media: " + str(c.errors))
+	check(is_equal_approx(c.objects[0].size, 0.5) and c.objects[2].marks.size() == 1, "bar height and mark")
+	check(build("> image x \"images/none.png\"\n> sound \"audio/none.ogg\"").errors.size() == 2, "missing files")
+
 	var p := Player.new()
 	p.size = Vector2(640, 360)
 	root.add_child(p)

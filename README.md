@@ -29,7 +29,7 @@ To get an MP4:
 ffmpeg -i out.avi -c:v libx264 -crf 20 -pix_fmt yuv420p out.mp4
 ```
 
-The video has no audio. Add voiceover or music in a video editor.
+The video is silent unless the script uses `music` or `sound`. Voiceover is added in a video editor.
 
 ## Script syntax
 
@@ -65,6 +65,18 @@ scene 2d|3d                    theme plain|archive
 - **Colors:** `accent surface text danger`, defined by the theme.
 - **Indexing:** layouts count from 0, so `table[3]` is the fourth item.
 - **Cues:** put `{name}` in narration, then `> on name: ACTION` below that paragraph.
+
+## Media
+
+```
+image pic "images/cat.png" at left size 1
+code src "code/hash.py"          mark src 2-3
+bars sales 3,8,5                 highlight sales[1]
+music "audio/track.ogg" volume -12
+sound "audio/click.wav"
+```
+
+Paths are inside the project folder. Images, code and bars sit on the 2D layer. `scale sales[0] to 0.5` changes a bar's height, where 1 is the tallest starting value.
 
 ## Reuse
 

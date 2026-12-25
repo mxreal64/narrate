@@ -18,6 +18,7 @@ var _label := Label.new()
 var _doc: Compiler
 var _shapes := Registry.scan("res://shapes")
 var _nodes: Array[Node] = []
+var _sounds: Array = []  # [start, player, started]
 
 func _ready() -> void:
 	stretch = true
@@ -57,6 +58,15 @@ func load_script(src: String) -> void:
 	for o in _doc.objects:
 		_nodes.append(_make_link(o) if not o.ends.is_empty() else (_make_2d(o) if o.dim == "2d" else _make(o)))
 	_vp.move_child(_label, -1)
+	for s in _sounds:
+		s[1].queue_free()
+	_sounds.clear()
+	for e in _doc.audio:
+		var ap := AudioStreamPlayer.new()
+		ap.stream = _stream(e.path, e.loop)
+		ap.volume_db = e.db
+		add_child(ap)
+		_sounds.append([e.start, ap, false])
 	seek(minf(t, total))
 
 func beat_at(time: float) -> int:
@@ -95,7 +105,9 @@ func seek(time: float) -> void:
 			continue
 		if n is Node2D:
 			n.position = Vector2(960 + p.x * 180, 450 - p.y * 180)
-			n.scale = Vector2.ONE * k
+			n.scale = Vector2(1, k) if o.shape == "bar" else Vector2.ONE * k
+			if o.shape == "code":
+				_show_mark(n, o)
 			n.modulate = c
 			continue
 		n.position = p
@@ -142,7 +154,36 @@ func _make(o: Dictionary) -> Node3D:
 
 func _make_2d(o: Dictionary) -> Node2D:
 	var node := Node2D.new()
-	if o.shape == "text":
+	if o.shape == "image":
+		var sprite := Sprite2D.new()
+		var img := Image.load_from_file(o.words)
+		if img:
+			sprite.texture = ImageTexture.create_from_image(img)
+			sprite.scale = Vector2.ONE * (400.0 / img.get_height())
+		node.add_child(sprite)
+	elif o.shape == "code":
+		var font := SystemFont.new()
+		font.font_names = PackedStringArray(["monospace"])
+		var source := FileAccess.get_file_as_string(o.words).strip_edges(false, true)
+		var box := font.get_multiline_string_size(source, HORIZONTAL_ALIGNMENT_LEFT, -1, 32)
+		var bg := ColorRect.new()
+		bg.color = Color(1, 1, 1, 0.18)
+		bg.visible = false
+		node.add_child(bg)
+		var label := Label.new()
+		label.text = source
+		label.add_theme_font_override("font", font)
+		label.add_theme_font_size_override("font_size", 32)
+		label.add_theme_constant_override("line_spacing", 0)
+		label.position = -box / 2.0
+		node.add_child(label)
+		node.set_meta("line_height", font.get_height(32))
+		node.set_meta("box", box)
+	elif o.shape == "bar":
+		var bar := Polygon2D.new()
+		bar.polygon = PackedVector2Array([Vector2(-60, 0), Vector2(60, 0), Vector2(60, -500), Vector2(-60, -500)])
+		node.add_child(bar)
+	elif o.shape == "text":
 		var label := Label.new()
 		label.text = o.words
 		label.add_theme_font_size_override("font_size", 56)
@@ -219,3 +260,43 @@ func _place_link(n, o: Dictionary, c: Color) -> void:
 		n.get_child(0).scale.y = length
 		n.get_child(1).position.y = length / 2.0
 		n.get_child(0).material_override.albedo_color = c
+
+func _show_mark(n, o: Dictionary) -> void:
+	var bg: ColorRect = n.get_child(0)
+	bg.visible = false
+	for m in o.marks:
+		if t >= m[0]:
+			var h: float = n.get_meta("line_height")
+			var box: Vector2 = n.get_meta("box")
+			bg.position = -box / 2.0 + Vector2(-12, (m[1] - 1) * h)
+			bg.size = Vector2(box.x + 24, (m[2] - m[1] + 1) * h)
+			bg.visible = true
+
+func _stream(path: String, loop: bool) -> AudioStream:
+	var s: AudioStream
+	match path.get_extension().to_lower():
+		"ogg":
+			s = AudioStreamOggVorbis.load_from_file(path)
+		"mp3":
+			s = AudioStreamMP3.load_from_file(path)
+		"wav":
+			return AudioStreamWAV.load_from_file(path)
+	if s:
+		s.set("loop", loop)
+	return s
+
+## Call after seek. Passing false stops everything, so the next true resyncs.
+func sync_audio(on: bool) -> void:
+	for s in _sounds:
+		var ap: AudioStreamPlayer = s[1]
+		if not on:
+			ap.stop()
+			s[2] = false
+		elif not s[2] and t >= s[0] and ap.stream:
+			var offset: float = t - s[0]
+			var length: float = ap.stream.get_length()
+			if ap.stream.get("loop"):
+				ap.play(fposmod(offset, length))
+			elif offset < length:
+				ap.play(offset)
+			s[2] = true

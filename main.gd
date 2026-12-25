@@ -52,16 +52,19 @@ func _ready() -> void:
 	pending.timeout.connect(_reload)
 	editor.text_changed.connect(func() -> void: pending.start())
 	editor.caret_changed.connect(_jump_to_caret)
-	slider.value_changed.connect(func(v: float) -> void: player.seek(v))
+	slider.value_changed.connect(func(v: float) -> void: player.sync_audio(false); player.seek(v))
 	_reload()
 
 func _process(delta: float) -> void:
 	if playing:
 		player.seek(minf(player.t + delta, player.total))
+		player.sync_audio(true)
 		if player.t >= player.total:
 			playing = false
 			if rendering:
 				get_tree().quit()
+	if not playing:
+		player.sync_audio(false)
 	if not rendering:
 		slider.set_value_no_signal(player.t)
 		status.text = "%.1f / %.1f s  %s" % [player.t, player.total, player.warning]

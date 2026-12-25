@@ -2,7 +2,7 @@ extends RefCounted
 ## Unrolls define and repeat into plain statements, before any timing.
 
 const RESERVED := ["show", "text", "move", "scale", "color", "hide", "clear", "wait", "hold", "scene",
-	"camera", "focus", "highlight", "line", "arrow", "group", "define", "repeat", "end", "then", "theme"]
+	"camera", "focus", "highlight", "line", "arrow", "group", "define", "repeat", "end", "then", "theme", "image", "code", "bars", "mark", "music", "sound"]
 const LIMIT := 5000
 
 var out: Array[Dictionary] = []

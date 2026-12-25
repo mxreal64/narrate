@@ -7,6 +7,7 @@ const Expander = preload("res://core/expander.gd")
 const Registry = preload("res://core/registry.gd")
 
 var beats: Array[Dictionary] = []
+var audio: Array[Dictionary] = []
 var objects: Array[Dictionary] = []
 var camera := {"angle": [], "zoom": [], "look": []}
 var errors := PackedStringArray()
@@ -163,6 +164,45 @@ func _action(w: Array[String], line: int) -> void:
 				members.append(item)
 			if layout != "":
 				_groups[name] = members
+		"image", "code":
+			if w.size() < 3 or _live.has(name):
+				return _fail(line, "expected: %s NEWNAME \"file\"" % verb)
+			var path := _file(w[2], line)
+			if path == "":
+				return
+			var tint := Color.WHITE if verb == "image" else _color(_after(w, "in", "text"), line)
+			var media := _add(verb, _place(w, "at", line), tint, _num(_after(w, "size", "1"), line, 0.0), path, start, dur)
+			media.dim = "2d"
+			_live[name] = media
+		"bars":
+			if w.size() < 3 or not _targets(name).is_empty():
+				return _fail(line, "expected: bars NEWNAME 3,8,5")
+			var values := w[2].split(",")
+			var top := 0.0
+			for v in values:
+				top = maxf(top, _num(v, line, 0.0))
+			var base := _place(w, "at", line) if "at" in w else Vector3(0, -1.2, 0)
+			var tint := _color(_after(w, "in", "accent"), line)
+			var members: Array = []
+			for i in values.size():
+				var item := "%s[%d]" % [name, i]
+				var bar := _add("bar", base + Vector3((i - (values.size() - 1) / 2.0), 0, 0), tint,
+					values[i].to_float() / maxf(top, 0.001), "", start, dur)
+				bar.dim = "2d"
+				_live[item] = bar
+				members.append(item)
+			_groups[name] = members
+		"mark":
+			if not _live.has(name) or _live[name].shape != "code" or w.size() < 3:
+				return _fail(line, "expected: mark CODENAME 2 or 2-4")
+			var span := w[2].split("-")
+			_live[name].marks.append([start, _num(span[0], line, 1), _num(span[-1], line, 1)])
+		"music", "sound":
+			var path := _file(name, line)
+			if path != "":
+				audio.append({"start": start, "path": path, "loop": verb == "music",
+					"db": _num(_after(w, "volume", "0"), line)})
+			return
 		"line", "arrow":
 			var a := _after(w, "from", "")
 			var b := _after(w, "to", "")
@@ -232,9 +272,17 @@ func _action(w: Array[String], line: int) -> void:
 	_last_start = start
 	_last_end = maxf(_last_end, start + dur)
 
+## A quoted path inside the project
+func _file(word: String, line: int) -> String:
+	var path := "res://" + word.trim_prefix("\"").trim_suffix("\"")
+	if FileAccess.file_exists(path):
+		return path
+	_fail(line, "no file %s" % path)
+	return ""
+
 func _add(shape: String, pos: Vector3, color: Color, size: float, words: String, start: float, dur: float) -> Dictionary:
 	var o := {"id": objects.size(), "shape": shape, "dim": _dim, "born": start, "died": INF, "words": words,
-		"pos": pos, "color": color, "size": size, "ends": [], "pulses": [],
+		"pos": pos, "color": color, "size": size, "ends": [], "pulses": [], "marks": [],
 		"tracks": {"pos": [], "color": [], "size": [], "alpha": [[start, dur, 1.0]]}}
 	objects.append(o)
 	return o
