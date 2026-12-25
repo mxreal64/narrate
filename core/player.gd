@@ -53,7 +53,7 @@ func load_script(src: String) -> void:
 		n.queue_free()
 	_nodes.clear()
 	for o in _doc.objects:
-		_nodes.append(_make_2d(o) if o.dim == "2d" else _make(o))
+		_nodes.append(_make_link(o) if not o.ends.is_empty() else (_make_2d(o) if o.dim == "2d" else _make(o)))
 	_vp.move_child(_label, -1)
 	seek(minf(t, total))
 
@@ -73,12 +73,24 @@ func seek(time: float) -> void:
 		var o: Dictionary = _doc.objects[i]
 		var n = _nodes[i]
 		n.visible = t >= o.born and t < o.died
+		for end in o.ends:
+			var e: Dictionary = _doc.objects[end]
+			n.visible = n.visible and t >= e.born and t < e.died
 		if not n.visible:
 			continue
 		var p: Vector3 = Evaluator.value(o.tracks.pos, o.pos, t)
 		var k := maxf(0.001, Evaluator.value(o.tracks.size, o.size, t))
 		var c: Color = Evaluator.value(o.tracks.color, o.color, t)
 		c.a = Evaluator.value(o.tracks.alpha, 0.0, t)
+		var pulse := 0.0
+		for h in o.pulses:
+			if t > h[0] and t < h[0] + h[1]:
+				pulse = sin(PI * (t - h[0]) / h[1])
+		k *= 1.0 + 0.35 * pulse
+		c = c.lerp(Color(color("text"), c.a), pulse * 0.6)
+		if not o.ends.is_empty():
+			_place_link(n, o, c)
+			continue
 		if n is Node2D:
 			n.position = Vector2(960 + p.x * 180, 450 - p.y * 180)
 			n.scale = Vector2.ONE * k
@@ -93,8 +105,9 @@ func seek(time: float) -> void:
 			(n as MeshInstance3D).material_override.albedo_color = c
 	var angle: float = Evaluator.value(_doc.camera.angle, 0.0, t)
 	var dist: float = Evaluator.value(_doc.camera.zoom, 10.0, t)
-	_cam.position = Vector3(sin(angle) * dist, dist * 0.25, cos(angle) * dist)
-	_cam.look_at(Vector3.ZERO)
+	var look: Vector3 = Evaluator.value(_doc.camera.look, Vector3.ZERO, t)
+	_cam.position = look + Vector3(sin(angle) * dist, dist * 0.25, cos(angle) * dist)
+	_cam.look_at(look)
 	_label.text = ""
 	if beats.is_empty():
 		return
@@ -151,3 +164,64 @@ func _make_2d(o: Dictionary) -> Node2D:
 	node.visible = false
 	_vp.add_child(node)
 	return node
+
+func _make_link(o: Dictionary) -> Node:
+	var node: Node
+	if o.dim == "2d":
+		node = Node2D.new()
+		node.add_child(Line2D.new())
+		var head := Polygon2D.new()
+		head.polygon = PackedVector2Array([Vector2(0, 0), Vector2(-34, -20), Vector2(-34, 20)])
+		head.visible = o.shape == "arrow"
+		node.add_child(head)
+	else:
+		node = Node3D.new()
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var shaft := CylinderMesh.new()
+		shaft.top_radius = 0.05
+		shaft.bottom_radius = 0.05
+		shaft.height = 1.0
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = 0.18
+		cone.height = 0.36
+		for m in [shaft, cone]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = m
+			mi.material_override = mat
+			node.add_child(mi)
+		node.get_child(1).visible = o.shape == "arrow"
+	_vp.add_child(node)
+	return node
+
+func _end(id: int) -> Vector3:
+	var o: Dictionary = _doc.objects[id]
+	return Evaluator.value(o.tracks.pos, o.pos, t)
+
+func _place_link(n, o: Dictionary, c: Color) -> void:
+	var a := _end(o.ends[0])
+	var b := _end(o.ends[1])
+	var gap := b - a
+	n.visible = gap.length() > 1.3
+	if not n.visible:
+		return
+	var dir := gap.normalized()
+	a += dir * 0.6
+	b -= dir * 0.6
+	if o.dim == "2d":
+		var from := Vector2(960 + a.x * 180, 450 - a.y * 180)
+		var to := Vector2(960 + b.x * 180, 450 - b.y * 180)
+		var line: Line2D = n.get_child(0)
+		line.width = 10.0
+		line.points = PackedVector2Array([from, to.move_toward(from, 24.0 if o.shape == "arrow" else 0.0)])
+		n.get_child(1).position = to
+		n.get_child(1).rotation = (to - from).angle()
+		n.modulate = c
+	else:
+		var length := a.distance_to(b)
+		n.position = (a + b) / 2.0
+		n.quaternion = Quaternion(Vector3.UP, dir)
+		n.get_child(0).scale.y = length
+		n.get_child(1).position.y = length / 2.0
+		n.get_child(0).material_override.albedo_color = c

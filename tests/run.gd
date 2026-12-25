@@ -45,6 +45,12 @@ func _initialize() -> void:
 		var errors := build(bad).errors
 		check(errors.size() == 1, "one error for %s, got %s" % [bad, errors])
 
+	var hashmap := FileAccess.get_file_as_string("res://examples/hashmap.txt")
+	c = build(hashmap)
+	check(c.errors.is_empty(), "hashmap: " + str(c.errors))
+	check(c.objects.size() == 11, "8 slots, key, hash, arrow")
+	check(build("> show r as row of 3 boxes\n> move r[3] to left").errors.size() == 1, "bad index")
+
 	var p := Player.new()
 	p.size = Vector2(640, 360)
 	root.add_child(p)
@@ -56,6 +62,13 @@ func _initialize() -> void:
 		p.seek(0.0)
 		p.seek(time)
 		check(snapshot(p) == direct, "scrub %.1f" % time)
+
+	p.load_script(hashmap)
+	p.seek(p.total - 1.0)
+	var later := snapshot(p)
+	p.seek(0.0)
+	p.seek(p.total - 1.0)
+	check(snapshot(p) == later, "scrub hashmap")
 
 	print("all tests passed" if failed == 0 else "%d failed" % failed)
 	quit(1 if failed else 0)

@@ -1,0 +1,14 @@
+# HASH MAPS
+
+> scene 2d
+> show table as row of 8 boxes at 0,-0.5 in surface
+> show key as text "apple" at -4,2
+> show hash as text "hash" at 0,2
+> arrow feed from key to hash
+A key arrives.
+
+> hide feed
+> then move key above table[3] over 1.5
+The hash {pick}picks a slot.
+> on pick: highlight table[3]
+> on pick: color table[3] accent
