@@ -84,5 +84,14 @@ func _initialize() -> void:
 	p.seek(p.total - 1.0)
 	check(snapshot(p) == later, "scrub hashmap")
 
+	for file in ["res://main.gd", "res://editor/highlighter.gd", "res://editor/timeline.gd", "res://editor/exporter.gd"]:
+		check(load(file).can_instantiate(), "loads: " + file)
+	var app: Control = load("res://main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	app.editor.text = "> fly a"
+	app._reload()
+	check(app.errors.item_count == 1, "error list")
+
 	print("all tests passed" if failed == 0 else "%d failed" % failed)
 	quit(1 if failed else 0)

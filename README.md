@@ -21,12 +21,14 @@ Needs Godot 4 (tested on 4.8).
 godot --path .
 ```
 
-Edit on the left, preview on the right. Moving the cursor jumps the preview to that beat. **Save** writes `script.txt`. **Render** saves, then records `out.avi`.
+Edit on the left, preview on the right. Click the timeline to seek, or an error to jump to its line. **Play from line** starts at the cursor. **Copy chapters** gives YouTube timestamps.
 
-To get an MP4:
+**Render** saves `script.txt`, records `out.avi` and converts it to `out.mp4` (needs `ffmpeg`).
+
+Without the editor:
 
 ```
-ffmpeg -i out.avi -c:v libx264 -crf 20 -pix_fmt yuv420p out.mp4
+godot --path . --write-movie out.avi --fixed-fps 60 -- --render --file=examples/hashmap.txt
 ```
 
 The video is silent unless the script uses `music` or `sound`. Voiceover is added in a video editor.

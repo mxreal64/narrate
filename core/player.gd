@@ -10,6 +10,7 @@ var beats: Array[Dictionary] = []
 var total := 0.0
 var t := 0.0
 var warning := ""
+var problems := PackedStringArray()
 var cfg := ConfigFile.new()
 var _vp := SubViewport.new()
 var _env := Environment.new()
@@ -52,6 +53,9 @@ func load_script(src: String) -> void:
 	beats = _doc.beats
 	total = _doc.total
 	warning = theme_error + "\n".join(_doc.errors.slice(0, 5))
+	problems = _doc.errors.duplicate()
+	if theme_error != "":
+		problems.insert(0, theme_error.strip_edges())
 	for n in _nodes:
 		n.queue_free()
 	_nodes.clear()
